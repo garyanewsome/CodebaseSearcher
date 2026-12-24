@@ -11,6 +11,7 @@ from datetime import date
 
 import httpx
 
+from app.auth import services_token
 from app.config import VAULT_FINDINGS_FOLDER, VAULT_KEEPER_URL
 
 
@@ -33,6 +34,7 @@ def write_finding(repo: str, question: str | None, markdown_body: str) -> str:
             "source": "codebase-searcher",
             "kind": "finding",
         },
+        headers={"Authorization": f"Bearer {services_token()}"} if services_token() else {},
         timeout=60.0,
     )
     if response.status_code != 200:

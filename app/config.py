@@ -19,5 +19,5 @@ GITHUB_SSH_KEY_PATH = os.environ.get("GITHUB_SSH_KEY_PATH", "/home/garyanewsome/
 
 # The vault itself (git clone, write-scoped deploy key, write limits, audit
 # log) is vault-keeper's; this service only asks it to write findings notes.
-VAULT_KEEPER_URL = os.environ.get("VAULT_KEEPER_URL", "http://192.168.1.157:8310")
+VAULT_KEEPER_URL = os.environ.get("VAULT_KEEPER_URL", "http://100.110.64.46:8310")
 VAULT_FINDINGS_FOLDER = os.environ.get("VAULT_FINDINGS_FOLDER", "10 Development/Codebase Findings")
