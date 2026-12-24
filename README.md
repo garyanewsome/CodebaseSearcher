@@ -8,7 +8,7 @@ on-demand, one repo at a time, when you actually want it looked at.
 
 ## What it does
 
-- `POST /research {"repo": "...", "question": "..."}` — clones/pulls the repo (GitHub, same account the homelab already has SSH access to), re-indexes it only if the commit actually changed since last time, semantically searches for `question` (or a generic overview query if omitted), and has [vault-keeper](https://github.com/garyanewsome/vault-keeper) write a findings note into the vault. Returns the matched snippets plus the note's path.
+- `POST /research {"repo": "...", "question": "..."}` — clones/pulls the repo (GitHub; your own private repos need the token described below), re-indexes it only if the commit actually changed since last time, semantically searches for `question` (or a generic overview query if omitted), and has [vault-keeper](https://github.com/garyanewsome/vault-keeper) write a findings note into the vault. Returns the matched snippets plus the note's path.
 - `POST /forget {"repo": "..."}` — deletes the repo's local clone and its embedding index. Does **not** touch any findings note already written to the vault — those are yours to keep or delete like any other note; this only cleans up the disposable, regenerable cache.
 - `GET /health`
 - `POST /unload` — frees the GPU (see "GPU handoff" below)
@@ -45,10 +45,10 @@ This service used to own the clone, and Hermes borrowed its `/write_note`, `/rea
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
-DATA_DIR=./data GITHUB_SSH_KEY_PATH=~/.ssh/id_ed25519 .venv/bin/uvicorn app.main:app --reload --port 8002
+DATA_DIR=./data .venv/bin/uvicorn app.main:app --reload --port 8002
 ```
 
-Point `GITHUB_SSH_KEY_PATH` at whatever key your own machine already uses for GitHub — locally there's no need for the homelab's dedicated key. On a Mac (no CUDA) this falls back to CPU automatically — fine for quick local checks, just slow on anything but a handful of chunks.
+Cloning uses whatever git credentials your machine already has. On a Mac (no CUDA) this falls back to CPU automatically — fine for quick local checks, just slow on anything but a handful of chunks.
 
 ## Deployment
 
@@ -74,7 +74,7 @@ python3.12 -m venv .venv
 mkdir -p /mnt/storage/codebase-searcher-data
 ```
 
-The account-level GitHub key (`~/.ssh/id_ed25519_github`) almost certainly already exists. The vault deploy key is vault-keeper's now (see its README); this service no longer needs it.
+For private repos, set up the token (see GitHub access below). The vault deploy key is vault-keeper's now (see its README); this service no longer needs it.
 
 Then create the systemd unit (`/etc/systemd/system/codebase-searcher.service`), matching Iris's shape:
 
@@ -117,3 +117,7 @@ Two tools in Hermes's `app/tools.py`: `research_repo(repo, question)` and `forge
 ## Token
 
 Every endpoint except `/health` requires `Authorization: Bearer <token>` once `~/.config/homelab/services-token` (or `SERVICES_TOKEN`) exists. It is shared with vault-keeper; see that service's README.
+
+## GitHub access
+
+Repos are cloned over HTTPS. For your own private repos, git's credential helper needs a fine-grained token with read-only Contents access, set up once for the user the service runs as (`git config --global credential.helper store`, then one authenticated fetch). No SSH key is used.

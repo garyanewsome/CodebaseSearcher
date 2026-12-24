@@ -4,31 +4,28 @@ doesn't re-embed it from scratch every time.
 
 `repo` accepts several shapes, since a chat request might name it any
 of these ways:
-  - a bare name ("Hermes") — assumed to be the account's own repo,
-    cloned over SSH with the account-level key (needed for private repos)
+  - a bare name ("Naradi"), assumed to be the account's own repo
   - "owner/repo" ("michaelwillis/dragonfly-reverb") — someone else's repo
   - a full URL (https://github.com/... or git@github.com:...)
-Anything not under the account's own GitHub user clones over plain HTTPS,
-no auth needed — that's the common case for "hey, look at this public
-repo," and it means a typo'd or someone-else's repo fails with a normal
-git error instead of a confusing auth failure against the wrong owner.
+Everything is cloned over HTTPS. Public repos need nothing; private ones use
+the read-only token in git's credential helper.
 """
 
+import os
 import re
 import shutil
 import subprocess
 import threading
 from pathlib import Path
 
-from app.config import DATA_DIR, GITHUB_SSH_KEY_PATH, GITHUB_USER
+from app.config import DATA_DIR, GITHUB_USER
 
 
-def _ssh_env() -> dict:
-    import os
-
-    env = os.environ.copy()
-    env["GIT_SSH_COMMAND"] = f"ssh -i {GITHUB_SSH_KEY_PATH} -o StrictHostKeyChecking=accept-new"
-    return env
+def _git_env() -> dict:
+    """Own private repos are read with a read-only token that git's credential
+    helper holds for this user (see the README). Without one, fail at once
+    instead of waiting at a password prompt."""
+    return {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
 
 
 def resolve_repo(repo: str) -> tuple[str, str]:
@@ -61,12 +58,8 @@ def resolve_repo(repo: str) -> tuple[str, str]:
     if name in ("", ".", "..") or owner in ("", ".", ".."):
         raise ValueError(f"Couldn't parse a GitHub owner/repo from {repo!r}")
 
-    if owner.lower() == GITHUB_USER.lower():
-        clone_url = f"git@github.com:{owner}/{name}.git"
-        cache_key = name
-    else:
-        clone_url = f"https://github.com/{owner}/{name}.git"
-        cache_key = f"{owner}__{name}"
+    clone_url = f"https://github.com/{owner}/{name}.git"
+    cache_key = name if owner.lower() == GITHUB_USER.lower() else f"{owner}__{name}"
     return clone_url, cache_key
 
 
@@ -106,14 +99,11 @@ def clone_or_pull(repo: str) -> tuple[Path, str, str]:
     clone_url, cache_key = resolve_repo(repo)
     path = repo_path(cache_key)
 
-    if clone_url.startswith("git@github.com:"):
-        env = _ssh_env()
-    else:
-        import os
-
-        env = os.environ.copy()  # plain HTTPS, no special SSH env needed
+    env = _git_env()
 
     if path.exists():
+        # A clone made before this may still point at the SSH address.
+        subprocess.run(["git", "-C", str(path), "remote", "set-url", "origin", clone_url], check=True, capture_output=True)
         subprocess.run(["git", "-C", str(path), "fetch", "--depth", "1", "origin"], env=env, check=True, capture_output=True)
         subprocess.run(["git", "-C", str(path), "reset", "--hard", "origin/HEAD"], check=True, capture_output=True)
     else:
