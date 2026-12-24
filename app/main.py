@@ -4,11 +4,13 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from app import embeddings, jobs, repo_manager, vault_writer, vector_store
+from app.auth import require_token
 from app.chunking import chunk_repo
 
 logger = logging.getLogger("codebase-searcher")
 
 app = FastAPI(title="CodebaseSearcher")
+app.middleware("http")(require_token)
 
 # When no question is given, search for this instead of skipping search
 # entirely — a "first look" ask still needs *something* for Hermes's own
@@ -200,6 +202,9 @@ def forget(request: ForgetRequest):
     repo = request.repo.strip()
     if not repo:
         raise HTTPException(status_code=400, detail="repo is required")
-    cache_key = repo_manager.delete_repo(repo)
+    try:
+        cache_key = repo_manager.delete_repo(repo)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     vector_store.delete_repo_index(cache_key)
     return {"status": "ok"}

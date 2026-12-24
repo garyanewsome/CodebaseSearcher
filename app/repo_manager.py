@@ -56,6 +56,11 @@ def resolve_repo(repo: str) -> tuple[str, str]:
     name = re.sub(r"[^a-zA-Z0-9_.-]", "", name)
     owner = re.sub(r"[^a-zA-Z0-9_.-]", "", owner)
 
+    # The characters above still allow "." and "..", which would make the
+    # cache path point at the data folder itself.
+    if name in ("", ".", "..") or owner in ("", ".", ".."):
+        raise ValueError(f"Couldn't parse a GitHub owner/repo from {repo!r}")
+
     if owner.lower() == GITHUB_USER.lower():
         clone_url = f"git@github.com:{owner}/{name}.git"
         cache_key = name

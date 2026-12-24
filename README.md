@@ -37,7 +37,7 @@ A hard 6500-char ceiling (`CHUNK_HARD_MAX_CHARS`) caps every chunk regardless of
 
 ## Writing to the vault
 
-Not done here. The vault's git clone, its write-scoped deploy key, the write limits and the audit log belong to the **vault-keeper** service (`VAULT_KEEPER_URL`, default `http://192.168.1.157:8310`). `app/vault_writer.py`'s `write_finding()` picks a repo/topic/date folder and filename and POSTs the note to vault-keeper's `/write_note` with `source: codebase-searcher`.
+Not done here. The vault's git clone, its write-scoped deploy key, the write limits and the audit log belong to the **vault-keeper** service (`VAULT_KEEPER_URL`, default `http://100.110.64.46:8310`). `app/vault_writer.py`'s `write_finding()` picks a repo/topic/date folder and filename and POSTs the note to vault-keeper's `/write_note` with `source: codebase-searcher`.
 
 This service used to own the clone, and Hermes borrowed its `/write_note`, `/read_note` and `/suggest_edit`. Those endpoints moved to vault-keeper, so this service no longer has a vault clone or the vault deploy key. If a findings write fails (vault-keeper down, policy refusal), `/research` still returns the snippets, with `note_error` set.
 
@@ -52,7 +52,7 @@ Point `GITHUB_SSH_KEY_PATH` at whatever key your own machine already uses for Gi
 
 ## Deployment
 
-Bare-metal on the homelab host, not K3s — same reason as Iris: embedding needs the GPU, and the cluster has no device plugin configured for it. Reachable on the LAN by IP:port (`http://192.168.1.157:8300`), no Ingress/hostname.
+Bare-metal on the homelab host, not K3s — same reason as Iris: embedding needs the GPU, and the cluster has no device plugin configured for it. Reachable on the LAN by IP:port (`http://100.110.64.46:8300`), no Ingress/hostname.
 
 ```bash
 sudo systemctl status codebase-searcher
@@ -103,7 +103,7 @@ If this was previously deployed to K3s (an earlier iteration was), the two K8s s
 
 ## Hermes integration
 
-Two tools in Hermes's `app/tools.py`: `research_repo(repo, question)` and `forget_repo(repo)`, calling this service's `/research` and `/forget`. `CODEBASE_SEARCHER_URL` in Hermes's `app/config.py` points at it by LAN IP:port (`http://192.168.1.157:8300`), same as `IRIS_URL`. `research_repo` gets the same GPU handoff as `generate_image` in Hermes's `app/chat.py` — see the GPU handoff note above.
+Two tools in Hermes's `app/tools.py`: `research_repo(repo, question)` and `forget_repo(repo)`, calling this service's `/research` and `/forget`. `CODEBASE_SEARCHER_URL` in Hermes's `app/config.py` points at it by LAN IP:port (`http://100.110.64.46:8300`), same as `IRIS_URL`. `research_repo` gets the same GPU handoff as `generate_image` in Hermes's `app/chat.py` — see the GPU handoff note above.
 
 ## Status
 
@@ -113,3 +113,7 @@ Two tools in Hermes's `app/tools.py`: `research_repo(repo, question)` and `forge
 - [x] Moved to bare-metal/GPU after that same CPU run measured 552.7s (~9 min) for 284 chunks — too slow for a synchronous tool call. GPU handoff code written (`unload_model`/`/unload`, mirroring Iris); **not yet re-benchmarked on the actual RTX 3060** — do that once deployed, before considering this fully verified
 - [ ] Not yet deployed — needs the one-time systemd setup above run on the homelab
 - [ ] Not yet wired into Hermes's actual running deployment (tool + handoff code written and pushed; needs Hermes redeployed to pick it up)
+
+## Token
+
+Every endpoint except `/health` requires `Authorization: Bearer <token>` once `~/.config/homelab/services-token` (or `SERVICES_TOKEN`) exists. It is shared with vault-keeper; see that service's README.
